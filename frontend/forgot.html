@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reset Password — Auth System</title>
+  <meta name="description" content="Reset your password via email OTP verification." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<div class="card">
+
+  <!-- Brand -->
+  <div class="brand">
+    <div class="brand-icon">🔐</div>
+    <span class="brand-name">AuthSystem</span>
+  </div>
+
+  <!-- Step indicator -->
+  <div class="steps">
+    <div class="step active" id="step1">
+      <div class="step-num">1</div>
+      <span class="step-label">Email</span>
+    </div>
+    <div class="step-divider"></div>
+    <div class="step" id="step2">
+      <div class="step-num">2</div>
+      <span class="step-label">Verify</span>
+    </div>
+    <div class="step-divider"></div>
+    <div class="step" id="step3">
+      <div class="step-num">3</div>
+      <span class="step-label">New Password</span>
+    </div>
+  </div>
+
+  <h1>Reset Password</h1>
+  <p class="subtitle">We'll send an OTP to verify it's you.</p>
+
+  <!-- Toast message -->
+  <div class="toast" id="toast">
+    <span class="toast-icon" id="toastIcon"></span>
+    <span id="toastMsg"></span>
+  </div>
+
+  <!-- STEP 1: Email -->
+  <div id="section-email">
+    <div class="form-group">
+      <label for="email">Email address</label>
+      <input type="email" id="email" placeholder="you@example.com" autocomplete="email" />
+    </div>
+    <button class="btn btn-primary" id="sendOtpBtn" onclick="sendOtp()">
+      <div class="spinner"></div>
+      <span class="btn-text">Send OTP</span>
+    </button>
+  </div>
+
+  <!-- STEP 2: OTP -->
+  <div id="section-otp" style="display:none;">
+    <div class="form-group">
+      <label for="otp">Enter OTP</label>
+      <input type="text" id="otp" class="otp-input" placeholder="——————"
+             maxlength="6" inputmode="numeric" autocomplete="one-time-code" />
+    </div>
+    <button class="btn btn-primary" id="verifyOtpBtn" onclick="verifyOtp()">
+      <div class="spinner"></div>
+      <span class="btn-text">Verify OTP</span>
+    </button>
+    <button class="btn btn-ghost" id="resendBtn" onclick="resendOtp()">
+      <span class="btn-text">Resend OTP</span>
+    </button>
+    <div id="resendTimer"></div>
+  </div>
+
+  <!-- STEP 3: New Password -->
+  <div id="section-password" style="display:none;">
+    <div class="form-group">
+      <label for="newPassword">New Password</label>
+      <input type="password" id="newPassword" placeholder="Minimum 8 characters"
+             autocomplete="new-password" oninput="checkStrength(this.value)" />
+      <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
+      <span class="strength-label" id="strengthLabel"></span>
+    </div>
+    <button class="btn btn-primary" id="resetBtn" onclick="resetPassword()">
+      <div class="spinner"></div>
+      <span class="btn-text">Reset Password</span>
+    </button>
+  </div>
+
+  <hr class="divider" />
+
+  <div class="footer-links">
+    <span class="muted">Remembered it? <a href="login.html">Back to Login</a></span>
+  </div>
+
+</div>
+
+<script>
+const BASE = "http://127.0.0.1:8000";
+
+let resendCooldown = null;
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+
+function showToast(type, msg) {
+  const toast = document.getElementById("toast");
+  const icon  = document.getElementById("toastIcon");
+  const text  = document.getElementById("toastMsg");
+  toast.className = `toast show ${type}`;
+  icon.textContent = type === "success" ? "✅" : "❌";
+  text.textContent = msg;
+}
+
+function clearToast() {
+  document.getElementById("toast").className = "toast";
+}
+
+function setLoading(btnId, loading) {
+  const btn = document.getElementById(btnId);
+  if (loading) { btn.classList.add("loading"); btn.disabled = true; }
+  else          { btn.classList.remove("loading"); btn.disabled = false; }
+}
+
+function goToStep(n) {
+  for (let i = 1; i <= 3; i++) {
+    const el = document.getElementById(`step${i}`);
+    el.className = "step";
+    if (i < n)  el.classList.add("done");
+    if (i === n) el.classList.add("active");
+  }
+  document.getElementById("section-email").style.display    = n === 1 ? "block" : "none";
+  document.getElementById("section-otp").style.display      = n === 2 ? "block" : "none";
+  document.getElementById("section-password").style.display = n === 3 ? "block" : "none";
+  clearToast();
+}
+
+function startResendCooldown(seconds) {
+  const timerEl   = document.getElementById("resendTimer");
+  const resendBtn = document.getElementById("resendBtn");
+  resendBtn.disabled = true;
+  let remaining = seconds;
+  clearInterval(resendCooldown);
+
+  resendCooldown = setInterval(() => {
+    remaining--;
+    timerEl.textContent = `Resend available in ${remaining}s`;
+    if (remaining <= 0) {
+      clearInterval(resendCooldown);
+      timerEl.textContent = "";
+      resendBtn.disabled = false;
+    }
+  }, 1000);
+}
+
+function checkStrength(val) {
+  const fill  = document.getElementById("strengthFill");
+  const label = document.getElementById("strengthLabel");
+  let score = 0;
+  if (val.length >= 8)          score++;
+  if (/[A-Z]/.test(val))        score++;
+  if (/[0-9]/.test(val))        score++;
+  if (/[^A-Za-z0-9]/.test(val)) score++;
+
+  const levels = [
+    { pct: "0%",   color: "transparent",   text: "" },
+    { pct: "25%",  color: "#f87171",        text: "Weak" },
+    { pct: "50%",  color: "#fb923c",        text: "Fair" },
+    { pct: "75%",  color: "#facc15",        text: "Good" },
+    { pct: "100%", color: "var(--success)", text: "Strong" },
+  ];
+  const level = levels[score];
+  fill.style.width = level.pct;
+  fill.style.background = level.color;
+  label.textContent = level.text;
+}
+
+/* ============================================================
+   STEP 1 — SEND OTP
+   ============================================================ */
+
+async function sendOtp() {
+  const email = document.getElementById("email").value.trim().toLowerCase();
+
+  if (!email) {
+    showToast("error", "Please enter your email address.");
+    return;
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showToast("error", "Please enter a valid email address.");
+    return;
+  }
+
+  setLoading("sendOtpBtn", true);
+  clearToast();
+
+  try {
+    const res  = await fetch(`${BASE}/send-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email })
+    });
+    const data = await res.json();
+
+    if (data.status === "success") {
+      showToast("success", data.message);
+      setTimeout(() => {
+        goToStep(2);
+        startResendCooldown(60);
+        document.getElementById("otp").focus();
+      }, 700);
+    } else {
+      showToast("error", data.message || "Failed to send OTP.");
+      setLoading("sendOtpBtn", false);
+    }
+
+  } catch (err) {
+    console.error("Send OTP error:", err);
+    showToast("error", "Network error. Is the backend running?");
+    setLoading("sendOtpBtn", false);
+  }
+}
+
+/* ============================================================
+   STEP 2a — RESEND OTP
+   ============================================================ */
+
+async function resendOtp() {
+  const email = document.getElementById("email").value.trim().toLowerCase();
+
+  document.getElementById("resendBtn").disabled = true;
+  clearToast();
+
+  try {
+    const res  = await fetch(`${BASE}/send-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email })
+    });
+    const data = await res.json();
+
+    if (data.status === "success") {
+      showToast("success", "New OTP sent. Check your inbox.");
+      document.getElementById("otp").value = "";
+      startResendCooldown(60);
+    } else {
+      showToast("error", data.message || "Failed to resend OTP.");
+      document.getElementById("resendBtn").disabled = false;
+    }
+
+  } catch (err) {
+    showToast("error", "Network error. Could not resend OTP.");
+    document.getElementById("resendBtn").disabled = false;
+  }
+}
+
+/* ============================================================
+   STEP 2b — VERIFY OTP
+   ============================================================ */
+
+async function verifyOtp() {
+  const email = document.getElementById("email").value.trim().toLowerCase();
+  const otp   = document.getElementById("otp").value.trim();
+
+  if (!otp) {
+    showToast("error", "Please enter the OTP from your email.");
+    return;
+  }
+
+  if (!/^\d{6}$/.test(otp)) {
+    showToast("error", "OTP must be a 6-digit number.");
+    return;
+  }
+
+  setLoading("verifyOtpBtn", true);
+  clearToast();
+
+  try {
+    const res  = await fetch(`${BASE}/verify-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, otp })
+    });
+    const data = await res.json();
+
+    if (data.status === "success") {
+      showToast("success", data.message);
+      clearInterval(resendCooldown);
+      setTimeout(() => {
+        goToStep(3);
+        document.getElementById("newPassword").focus();
+      }, 700);
+    } else {
+      showToast("error", data.message || "OTP verification failed.");
+      setLoading("verifyOtpBtn", false);
+    }
+
+  } catch (err) {
+    console.error("Verify OTP error:", err);
+    showToast("error", "Network error. Is the backend running?");
+    setLoading("verifyOtpBtn", false);
+  }
+}
+
+/* ============================================================
+   STEP 3 — RESET PASSWORD
+   ============================================================ */
+
+async function resetPassword() {
+  const email    = document.getElementById("email").value.trim().toLowerCase();
+  const password = document.getElementById("newPassword").value;
+
+  if (!password) {
+    showToast("error", "Please enter a new password.");
+    return;
+  }
+
+  if (password.length < 8) {
+    showToast("error", "Password must be at least 8 characters.");
+    return;
+  }
+
+  setLoading("resetBtn", true);
+  clearToast();
+
+  try {
+    const res  = await fetch(`${BASE}/reset-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, new_password: password })
+    });
+    const data = await res.json();
+
+    if (data.status === "success") {
+      showToast("success", data.message);
+      setTimeout(() => {
+        window.location.href = "login.html";
+      }, 1500);
+    } else {
+      showToast("error", data.message || "Reset failed.");
+      setLoading("resetBtn", false);
+    }
+
+  } catch (err) {
+    console.error("Reset error:", err);
+    showToast("error", "Network error. Is the backend running?");
+    setLoading("resetBtn", false);
+  }
+}
+
+/* ---- Enter key support ---- */
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("email").addEventListener("keydown",   e => { if (e.key === "Enter") sendOtp(); });
+  document.getElementById("otp").addEventListener("keydown",     e => { if (e.key === "Enter") verifyOtp(); });
+  document.getElementById("newPassword").addEventListener("keydown", e => { if (e.key === "Enter") resetPassword(); });
+});
+</script>
+
+</body>
+</html>

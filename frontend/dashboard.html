@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Auth System</title>
+  <meta name="description" content="You are logged in to AuthSystem." />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .dashboard-card {
+      text-align: center;
+      padding: 20px 0;
+    }
+    .welcome-icon {
+      font-size: 56px;
+      display: block;
+      margin-bottom: 16px;
+      animation: bounce 0.6s ease;
+    }
+    @keyframes bounce {
+      0%   { transform: scale(0.5); opacity: 0; }
+      70%  { transform: scale(1.1); }
+      100% { transform: scale(1);   opacity: 1; }
+    }
+    .welcome-title {
+      font-size: 26px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      letter-spacing: -0.5px;
+    }
+    .welcome-sub {
+      color: var(--text-muted);
+      font-size: 14px;
+      margin-bottom: 32px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--success-bg);
+      color: var(--success);
+      border: 1px solid rgba(16,185,129,0.25);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 32px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card dashboard-card">
+  <div class="brand" style="justify-content:center;">
+    <div class="brand-icon">🔐</div>
+    <span class="brand-name">AuthSystem</span>
+  </div>
+
+  <span class="welcome-icon">🎉</span>
+  <div class="welcome-title">You're logged in!</div>
+  <p class="welcome-sub">Your account has been verified and authenticated.</p>
+
+  <div class="badge">✅ Session active</div>
+
+  <button class="btn btn-primary" onclick="window.location.href='login.html'" style="max-width:200px;margin:0 auto;">
+    <span class="btn-text">Logout</span>
+  </button>
+</div>
+
+</body>
+</html>

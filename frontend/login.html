@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Log In — Auth System</title>
+  <meta name="description" content="Log in to your account." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<div class="card">
+
+  <!-- Brand -->
+  <div class="brand">
+    <div class="brand-icon">🔐</div>
+    <span class="brand-name">AuthSystem</span>
+  </div>
+
+  <h1>Welcome back</h1>
+  <p class="subtitle">Enter your credentials to log in.</p>
+
+  <!-- Toast message -->
+  <div class="toast" id="toast">
+    <span class="toast-icon" id="toastIcon"></span>
+    <span id="toastMsg"></span>
+  </div>
+
+  <div class="form-group">
+    <label for="email">Email address</label>
+    <input type="email" id="email" placeholder="you@example.com" autocomplete="email" />
+  </div>
+
+  <div class="form-group">
+    <label for="password">Password</label>
+    <input type="password" id="password" placeholder="Your password" autocomplete="current-password" />
+  </div>
+
+  <button class="btn btn-primary" id="loginBtn" onclick="login()">
+    <div class="spinner"></div>
+    <span class="btn-text">Log In</span>
+  </button>
+
+  <hr class="divider" />
+
+  <div class="footer-links">
+    <a href="forgot.html">Forgot your password?</a>
+    <span class="muted">Don't have an account? <a href="signup.html">Sign up</a></span>
+  </div>
+
+</div>
+
+<script>
+const BASE = "http://127.0.0.1:8000";
+
+function showToast(type, msg) {
+  const toast = document.getElementById("toast");
+  const icon  = document.getElementById("toastIcon");
+  const text  = document.getElementById("toastMsg");
+  toast.className = `toast show ${type}`;
+  icon.textContent = type === "success" ? "✅" : "❌";
+  text.textContent = msg;
+}
+
+function setLoading(loading) {
+  const btn = document.getElementById("loginBtn");
+  if (loading) { btn.classList.add("loading"); btn.disabled = true; }
+  else          { btn.classList.remove("loading"); btn.disabled = false; }
+}
+
+async function login() {
+  const email    = document.getElementById("email").value.trim().toLowerCase();
+  const password = document.getElementById("password").value;
+
+  if (!email || !password) {
+    showToast("error", "Please enter both email and password.");
+    return;
+  }
+
+  setLoading(true);
+  document.getElementById("toast").className = "toast";
+
+  try {
+    const res  = await fetch(`${BASE}/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+
+    if (data.status === "success") {
+      showToast("success", data.message);
+      setTimeout(() => {
+        window.location.href = "dashboard.html";
+      }, 1000);
+    } else {
+      showToast("error", data.message || "Login failed.");
+      setLoading(false);
+    }
+
+  } catch (err) {
+    console.error("Login error:", err);
+    showToast("error", "Network error. Is the backend running?");
+    setLoading(false);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("email").addEventListener("keydown",    e => { if (e.key === "Enter") login(); });
+  document.getElementById("password").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+});
+</script>
+
+</body>
+</html>

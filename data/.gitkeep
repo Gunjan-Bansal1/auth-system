@@ -1,0 +1,3 @@
+# This directory is used by Docker to persist the SQLite database.
+# The auth.db file will be created here at runtime inside the container.
+# Managed via the 'auth_db_data' named volume in docker-compose.yml.

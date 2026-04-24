@@ -1,0 +1,31 @@
+services:
+  auth-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: auth-system
+
+    # Map host port 8000 → container port 8000
+    ports:
+      - "8000:8000"
+
+    # Load all variables from .env file into the container
+    env_file:
+      - .env
+
+    # Tell the app where to put the SQLite database
+    # DB_PATH is read by database.py via os.getenv("DB_PATH", "auth.db")
+    environment:
+      - DB_PATH=/app/data/auth.db
+
+    # Mount a named volume so SQLite data persists across restarts/rebuilds
+    volumes:
+      - auth_db_data:/app/data
+
+    # Restart the container automatically if it crashes
+    restart: unless-stopped
+
+# Named volume — Docker manages this, survives container rebuilds
+volumes:
+  auth_db_data:
